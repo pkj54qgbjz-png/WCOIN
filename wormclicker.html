@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>WormClicker</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0d0f1a;
+    --surface: #161927;
+    --surface2: #1e2235;
+    --accent: #e8423a;
+    --gold: #f5c842;
+    --green: #4caf50;
+    --text: #f0f0f5;
+    --muted: #7a7f9a;
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ── TOP BAR ── */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px 6px;
+    background: var(--surface);
+    border-bottom: 1px solid #ffffff10;
+    flex-shrink: 0;
+  }
+  .topbar-info {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .badge {
+    background: var(--surface2);
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .badge .icon { font-size: 14px; }
+  .badge.evo { border: 1px solid var(--gold); color: var(--gold); }
+  .badge.taps { border: 1px solid #5a7fff; color: #8fa8ff; }
+  .badge.apples { border: 1px solid var(--accent); color: #ff8080; }
+  .badge.ingots { border: 1px solid var(--gold); color: var(--gold); }
+  .username { font-size: 13px; font-weight: 800; color: var(--muted); letter-spacing: 0.5px; }
+
+  /* ── PAGES ── */
+  .pages { flex: 1; overflow: hidden; position: relative; }
+  .page { position: absolute; inset: 0; display: none; flex-direction: column; }
+  .page.active { display: flex; }
+
+  /* ── TAP PAGE ── */
+  .tap-page {
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 10px;
+  }
+  .evo-label {
+    font-family: 'Fredoka One', cursive;
+    font-size: 18px;
+    color: var(--gold);
+    text-shadow: 0 0 20px #f5c84260;
+    letter-spacing: 1px;
+  }
+  .coin-wrapper {
+    position: relative;
+    width: 200px;
+    height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .coin-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 3px solid transparent;
+    background: conic-gradient(var(--ring-color, #f5c842) var(--progress, 0%), #ffffff15 0%) border-box;
+    -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: destination-out;
+    mask-composite: exclude;
+    animation: ringPulse 2s ease-in-out infinite;
+  }
+  @keyframes ringPulse { 0%,100%{opacity:.7} 50%{opacity:1} }
+  .coin {
+    width: 170px;
+    height: 170px;
+    border-radius: 50%;
+    background: var(--coin-bg, radial-gradient(circle at 35% 35%, #c9a227, #7a5c00));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 80px;
+    cursor: pointer;
+    transition: transform 0.08s ease, filter 0.08s;
+    box-shadow: 0 0 40px var(--coin-glow, #f5c84240), inset 0 -8px 20px #00000030;
+    position: relative;
+    overflow: hidden;
+  }
+  .coin::after {
+    content: '';
+    position: absolute;
+    top: 15%;
+    left: 20%;
+    width: 40%;
+    height: 25%;
+    background: #ffffff25;
+    border-radius: 50%;
+    transform: rotate(-30deg);
+  }
+  .coin:active { transform: scale(0.92); filter: brightness(1.2); }
+  .tap-hint { font-size: 12px; color: var(--muted); }
+
+  .progress-bar-wrap {
+    width: 200px;
+    background: var(--surface2);
+    border-radius: 20px;
+    height: 8px;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    border-radius: 20px;
+    background: linear-gradient(90deg, var(--accent), var(--gold));
+    transition: width 0.3s ease;
+  }
+  .progress-text { font-size: 11px; color: var(--muted); }
+
+  /* Floating +1 */
+  .floater {
+    position: fixed;
+    pointer-events: none;
+    font-family: 'Fredoka One', cursive;
+    font-size: 22px;
+    color: #ff6b6b;
+    text-shadow: 0 2px 8px #ff000040;
+    animation: floatUp 0.9s ease forwards;
+    z-index: 999;
+  }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-80px) scale(0.6); }
+  }
+
+  /* ── GAMES PAGE ── */
+  .games-page {
+    padding: 12px;
+    gap: 12px;
+    overflow-y: auto;
+  }
+  .section-title {
+    font-family: 'Fredoka One', cursive;
+    font-size: 20px;
+    color: var(--gold);
+    margin-bottom: 4px;
+  }
+
+  /* Apple game */
+  .apple-game-wrap { background: var(--surface); border-radius: var(--radius); padding: 12px; }
+  .ag-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .ag-input-group { display: flex; flex-direction: column; gap: 3px; }
+  .ag-input-group label { font-size: 11px; color: var(--muted); }
+  .ag-input-group input, .ag-input-group select {
+    background: var(--surface2);
+    border: 1px solid #ffffff20;
+    color: var(--text);
+    border-radius: 8px;
+    padding: 5px 8px;
+    font-family: 'Nunito', sans-serif;
+    font-size: 13px;
+    width: 120px;
+  }
+  .hooks-sel { display: flex; gap: 4px; }
+  .hook-btn {
+    background: var(--surface2);
+    border: 1px solid #ffffff20;
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 700;
+    transition: all .15s;
+  }
+  .hook-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .ag-start-btn {
+    background: linear-gradient(135deg, var(--green), #2e7d32);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 8px 18px;
+    font-family: 'Fredoka One', cursive;
+    font-size: 15px;
+    cursor: pointer;
+    transition: transform .1s;
+    margin-left: auto;
+  }
+  .ag-start-btn:active { transform: scale(0.95); }
+  .ag-start-btn:disabled { opacity: 0.5; cursor: default; }
+
+  .ag-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .ag-cell {
+    aspect-ratio: 1;
+    background: var(--surface2);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all .15s;
+    position: relative;
+  }
+  .ag-cell:hover:not(.revealed) { border-color: var(--gold); background: #2a2f48; }
+  .ag-cell.revealed { cursor: default; }
+  .ag-cell.apple { background: #1b3a1b; border-color: var(--green); }
+  .ag-cell.hook { background: #3a1b1b; border-color: var(--accent); }
+  .ag-cell.empty { background: #1e2235; }
+
+  .ag-status {
+    margin-top: 8px;
+    font-size: 13px;
+    text-align: center;
+    font-weight: 700;
+    min-height: 20px;
+  }
+  .ag-mult { font-size: 12px; color: var(--gold); text-align: center; margin-top: 2px; }
+
+  /* Reaction game */
+  .reaction-game-wrap { background: var(--surface); border-radius: var(--radius); padding: 12px; }
+  .rg-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .rg-timer { font-family: 'Fredoka One', cursive; font-size: 28px; color: var(--accent); }
+  .rg-score { font-size: 13px; color: var(--gold); font-weight: 700; }
+  .rg-cooldown { font-size: 12px; color: var(--muted); text-align: center; padding: 20px; }
+  .rg-start-btn {
+    display: block;
+    margin: 0 auto;
+    background: linear-gradient(135deg, #5a7fff, #2244cc);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 24px;
+    font-family: 'Fredoka One', cursive;
+    font-size: 16px;
+    cursor: pointer;
+    transition: transform .1s;
+  }
+  .rg-start-btn:active { transform: scale(0.95); }
+  .rg-field {
+    position: relative;
+    height: 180px;
+    background: var(--surface2);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .falling-apple {
+    position: absolute;
+    font-size: 28px;
+    cursor: pointer;
+    animation: fallDown linear forwards;
+    user-select: none;
+    transform: translateY(-40px);
+    z-index: 2;
+  }
+  @keyframes fallDown {
+    from { top: -40px; }
+    to { top: 100%; }
+  }
+  .falling-apple.frozen { filter: hue-rotate(180deg) brightness(1.4); }
+
+  /* ── LEADERBOARD PAGE ── */
+  .leaders-page { padding: 12px; gap: 10px; overflow-y: auto; }
+  .lb-tabs { display: flex; gap: 6px; }
+  .lb-tab {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid #ffffff15;
+    color: var(--muted);
+    border-radius: 10px;
+    padding: 7px;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all .15s;
+    text-align: center;
+  }
+  .lb-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .lb-list { display: flex; flex-direction: column; gap: 6px; }
+  .lb-row {
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .lb-rank { font-family: 'Fredoka One', cursive; font-size: 16px; color: var(--muted); width: 24px; text-align: center; }
+  .lb-rank.gold { color: #f5c842; }
+  .lb-rank.silver { color: #c0c0c0; }
+  .lb-rank.bronze { color: #cd7f32; }
+  .lb-avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; background: var(--surface2); }
+  .lb-info { flex: 1; }
+  .lb-name { font-weight: 800; font-size: 14px; }
+  .lb-evo { font-size: 11px; color: var(--muted); }
+  .lb-val { text-align: right; }
+  .lb-val .amount { font-family: 'Fredoka One', cursive; font-size: 15px; color: #ff8080; }
+  .lb-val .unit { font-size: 10px; color: var(--muted); }
+
+  /* ── NAV ── */
+  .nav {
+    display: flex;
+    background: var(--surface);
+    border-top: 1px solid #ffffff10;
+    flex-shrink: 0;
+  }
+  .nav-btn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 4px;
+    cursor: pointer;
+    border: none;
+    background: none;
+    color: var(--muted);
+    font-family: 'Nunito', sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    gap: 3px;
+    transition: color .15s;
+    position: relative;
+  }
+  .nav-btn .nav-icon { font-size: 22px; line-height: 1; }
+  .nav-btn.active { color: var(--accent); }
+  .nav-btn.center-btn {
+    background: linear-gradient(135deg, var(--accent), #c0392b);
+    color: #fff;
+    border-radius: 16px;
+    margin: 4px 6px;
+    box-shadow: 0 4px 16px #e8423a60;
+  }
+  .nav-btn.center-btn.active { color: #fff; }
+
+  /* misc */
+  .btn-sm {
+    background: var(--surface2);
+    border: 1px solid #ffffff20;
+    color: var(--text);
+    border-radius: 8px;
+    padding: 5px 12px;
+    font-family: 'Nunito', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .text-center { text-align: center; }
+  .mt8 { margin-top: 8px; }
+
+  /* freeze overlay */
+  .freeze-overlay {
+    position: fixed;
+    inset: 0;
+    background: #00aaff20;
+    pointer-events: none;
+    z-index: 100;
+    display: none;
+    animation: freezePulse 0.5s ease;
+  }
+  @keyframes freezePulse { 0%{opacity:0} 50%{opacity:1} 100%{opacity:0.3} }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-info">
+    <div class="badge evo"><span class="icon">🐛</span><span id="evoName">Земляная</span></div>
+    <div class="badge taps"><span class="icon">👆</span><span id="tapCount">0</span></div>
+    <div class="badge apples"><span class="icon">🍎</span><span id="appleCount">0</span></div>
+    <div class="badge ingots"><span class="icon">🥇</span><span id="ingotCount">0</span></div>
+  </div>
+  <div class="username" id="userName">Игрок</div>
+</div>
+
+<!-- PAGES -->
+<div class="pages">
+
+  <!-- TAP PAGE -->
+  <div class="page tap-page active" id="page-tap">
+    <div class="evo-label" id="evoLabel">🐛 ЗЕМЛЯНАЯ МОНЕТА</div>
+    <div class="coin-wrapper">
+      <div class="coin-ring" id="coinRing"></div>
+      <div class="coin" id="coin" onclick="handleTap(event)">
+        <span id="coinEmoji">🪱</span>
+      </div>
+    </div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progressFill" style="width:0%"></div>
+    </div>
+    <div class="progress-text" id="progressText">0 / 100</div>
+    <div class="tap-hint">Нажимай на монету!</div>
+  </div>
+
+  <!-- GAMES PAGE -->
+  <div class="page games-page" id="page-games">
+    <!-- Apple game -->
+    <div class="apple-game-wrap">
+      <div class="section-title">🍎 Яблочки</div>
+      <div class="ag-controls">
+        <div class="ag-input-group">
+          <label>Ставка 🍎</label>
+          <input type="number" id="ag-bet" min="1" value="10" placeholder="Ставка">
+        </div>
+        <div class="ag-input-group">
+          <label>Крючков</label>
+          <div class="hooks-sel">
+            <button class="hook-btn active" onclick="setHooks(3,this)">3</button>
+            <button class="hook-btn" onclick="setHooks(5,this)">5</button>
+            <button class="hook-btn" onclick="setHooks(10,this)">10</button>
+            <button class="hook-btn" onclick="setHooks(15,this)">15</button>
+          </div>
+        </div>
+        <button class="ag-start-btn" id="ag-start-btn" onclick="startAppleGame()">СТАРТ</button>
+      </div>
+      <div class="ag-grid" id="ag-grid"></div>
+      <div class="ag-mult" id="ag-mult"></div>
+      <div class="ag-status" id="ag-status"></div>
+      <div class="text-center mt8" id="ag-cashout-wrap" style="display:none">
+        <button class="ag-start-btn" onclick="cashOut()">ЗАБРАТЬ 🍎 <span id="ag-cashout-val"></span></button>
+      </div>
+    </div>
+
+    <!-- Reaction game -->
+    <div class="reaction-game-wrap">
+      <div class="section-title">⚡ Реакция</div>
+      <div id="rg-cooldown-msg" class="rg-cooldown" style="display:none"></div>
+      <div id="rg-inactive">
+        <div class="text-center" style="color:var(--muted);font-size:12px;margin-bottom:8px">
+          Лови яблоки! Избегай гнилых 🍎🤢 и замерзших ❄️ яблок<br>
+          <b style="color:var(--text)">55 сек • 500🍎 за каждое яблоко</b>
+        </div>
+        <button class="rg-start-btn" onclick="startReaction()">ИГРАТЬ</button>
+      </div>
+      <div id="rg-active" style="display:none">
+        <div class="rg-header">
+          <div class="rg-timer" id="rg-timer">55</div>
+          <div class="rg-score">🍎 <span id="rg-score">0</span></div>
+        </div>
+        <div class="rg-field" id="rg-field"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEADERBOARD PAGE -->
+  <div class="page leaders-page" id="page-leaders">
+    <div class="lb-tabs">
+      <button class="lb-tab active" onclick="switchLbTab('friends',this)">👥 Друзья</button>
+      <button class="lb-tab" onclick="switchLbTab('global',this)">🌍 Все игроки</button>
+    </div>
+    <div class="lb-list" id="lb-list"></div>
+  </div>
+
+</div>
+
+<!-- NAV -->
+<nav class="nav">
+  <button class="nav-btn" onclick="showPage('leaders',this)">
+    <span class="nav-icon">🏆</span>
+    <span>Лидеры</span>
+  </button>
+  <button class="nav-btn" onclick="showPage('games',this)">
+    <span class="nav-icon">🎮</span>
+    <span>Игры</span>
+  </button>
+  <button class="nav-btn center-btn active" onclick="showPage('tap',this)">
+    <span class="nav-icon">🪱</span>
+    <span>ТАП</span>
+  </button>
+  <button class="nav-btn" style="opacity:.3;cursor:default">
+    <span class="nav-icon">🛒</span>
+    <span>Магазин</span>
+  </button>
+  <button class="nav-btn" style="opacity:.3;cursor:default">
+    <span class="nav-icon">⚙️</span>
+    <span>Профиль</span>
+  </button>
+</nav>
+
+<div class="freeze-overlay" id="freezeOverlay"></div>
+
+<script>
+// ══════════════════════════════════
+// STATE
+// ══════════════════════════════════
+const EVOLUTIONS = [
+  { name: 'Земляная',    emoji: '🪱', min: 0,     max: 100,   bg: 'radial-gradient(circle at 35% 35%, #7a5c3a, #3d2b1a)', glow: '#7a5c3a60', ring: '#7a5c3a' },
+  { name: 'Каменная',   emoji: '🪨', min: 100,   max: 250,   bg: 'radial-gradient(circle at 35% 35%, #888, #444)',       glow: '#88888860', ring: '#888' },
+  { name: 'Деревянная', emoji: '🌳', min: 250,   max: 500,   bg: 'radial-gradient(circle at 35% 35%, #8B5E3C, #4a2e10)', glow: '#8B5E3C60', ring: '#8B5E3C' },
+  { name: 'Бронзовая',  emoji: '🥉', min: 500,   max: 1000,  bg: 'radial-gradient(circle at 35% 35%, #cd7f32, #7a3f00)', glow: '#cd7f3260', ring: '#cd7f32' },
+  { name: 'Серебряная', emoji: '🥈', min: 1000,  max: 1500,  bg: 'radial-gradient(circle at 35% 35%, #c0c0c0, #707070)', glow: '#c0c0c060', ring: '#c0c0c0' },
+  { name: 'Золотая',    emoji: '🥇', min: 1500,  max: 2500,  bg: 'radial-gradient(circle at 35% 35%, #f5c842, #b8860b)', glow: '#f5c84260', ring: '#f5c842' },
+  { name: 'Алмазная',   emoji: '💎', min: 2500,  max: 5000,  bg: 'radial-gradient(circle at 35% 35%, #a8e6ff, #5580ff)', glow: '#a8e6ff60', ring: '#a8e6ff' },
+  { name: 'Рубиновая',  emoji: '❤️‍🔥', min: 5000, max: 10000, bg: 'radial-gradient(circle at 35% 35%, #ff4444, #8b0000)', glow: '#ff444460', ring: '#ff4444' },
+  { name: 'Бриллиантовая', emoji: '✨', min: 10000, max: 25000, bg: 'radial-gradient(circle at 35% 35%, #ffffff, #c0e0ff)', glow: '#ffffff80', ring: '#fff' },
+];
+
+let state = {
+  taps: 0,
+  apples: 0,
+  ingots: 0,
+  evoIndex: 0,
+  lastReaction: null,
+};
+
+try { Object.assign(state, JSON.parse(localStorage.getItem('wc_state') || '{}')); } catch(e){}
+
+function save() { localStorage.setItem('wc_state', JSON.stringify(state)); }
+
+// ══════════════════════════════════
+// EVOLUTIONS
+// ══════════════════════════════════
+function getCurrentEvo() {
+  for (let i = EVOLUTIONS.length - 1; i >= 0; i--) {
+    if (state.taps >= EVOLUTIONS[i].min) return i;
+  }
+  return 0;
+}
+
+function updateUI() {
+  const idx = getCurrentEvo();
+  const evo = EVOLUTIONS[idx];
+
+  document.getElementById('tapCount').textContent = state.taps.toLocaleString();
+  document.getElementById('appleCount').textContent = state.apples.toLocaleString();
+  document.getElementById('ingotCount').textContent = state.ingots;
+  document.getElementById('evoName').textContent = evo.name;
+  document.getElementById('evoLabel').textContent = `${evo.emoji} ${evo.name.toUpperCase()} МОНЕТА`;
+  document.getElementById('coinEmoji').textContent = evo.emoji;
+
+  const coin = document.getElementById('coin');
+  coin.style.background = evo.bg;
+  coin.style.boxShadow = `0 0 40px ${evo.glow}, inset 0 -8px 20px #00000030`;
+
+  const ring = document.getElementById('coinRing');
+  const next = EVOLUTIONS[idx + 1];
+  if (next) {
+    const pct = ((state.taps - evo.min) / (evo.max - evo.min)) * 100;
+    ring.style.setProperty('--progress', pct + '%');
+    ring.style.setProperty('--ring-color', evo.ring);
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.getElementById('progressText').textContent = `${state.taps} / ${evo.max}`;
+  } else {
+    ring.style.setProperty('--progress', '100%');
+    document.getElementById('progressFill').style.width = '100%';
+    document.getElementById('progressText').textContent = 'МАКС';
+  }
+
+  if (idx !== state.evoIndex) {
+    const gained = idx - state.evoIndex;
+    if (gained > 0) {
+      state.ingots += gained;
+      showEvoPopup(evo);
+    }
+    state.evoIndex = idx;
+  }
+}
+
+function showEvoPopup(evo) {
+  const popup = document.createElement('div');
+  popup.style.cssText = `position:fixed;inset:0;background:#00000080;display:flex;align-items:center;justify-content:center;z-index:200;`;
+  popup.innerHTML = `
+    <div style="background:var(--surface);border-radius:20px;padding:24px 32px;text-align:center;border:2px solid var(--gold);animation:floatUp .3s ease reverse">
+      <div style="font-size:60px;margin-bottom:8px">${evo.emoji}</div>
+      <div style="font-family:'Fredoka One',cursive;font-size:22px;color:var(--gold)">ЭВОЛЮЦИЯ!</div>
+      <div style="font-size:16px;font-weight:800;margin:6px 0">${evo.name} монета</div>
+      <div style="font-size:13px;color:#f5c842">+1 🥇 Золотой слиток получен!</div>
+      <button onclick="this.parentElement.parentElement.remove()" style="margin-top:14px;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:8px 24px;font-family:'Fredoka One',cursive;font-size:15px;cursor:pointer">ОК!</button>
+    </div>`;
+  document.body.appendChild(popup);
+}
+
+// ══════════════════════════════════
+// TAP
+// ══════════════════════════════════
+function handleTap(e) {
+  state.taps++;
+  state.apples++;
+  save();
+  updateUI();
+
+  const floater = document.createElement('div');
+  floater.className = 'floater';
+  floater.textContent = '+1🍎';
+  floater.style.left = (e.clientX - 20) + 'px';
+  floater.style.top = (e.clientY - 20) + 'px';
+  document.body.appendChild(floater);
+  setTimeout(() => floater.remove(), 900);
+}
+
+// ══════════════════════════════════
+// PAGES
+// ══════════════════════════════════
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (id === 'leaders') renderLeaderboard('friends');
+}
+
+// ══════════════════════════════════
+// APPLE GAME
+// ══════════════════════════════════
+let ag = {
+  hooks: 3,
+  running: false,
+  cells: [],
+  appleCount: 0,
+  bet: 10,
+  multiplier: 1,
+};
+const HOOK_MULTS = { 3: 1.5, 5: 2, 10: 3.5, 15: 6 };
+
+function setHooks(n, btn) {
+  ag.hooks = n;
+  document.querySelectorAll('.hook-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function startAppleGame() {
+  const betVal = parseInt(document.getElementById('ag-bet').value) || 0;
+  if (betVal <= 0 || betVal > state.apples) {
+    document.getElementById('ag-status').textContent = '❌ Недостаточно яблок!';
+    document.getElementById('ag-status').style.color = 'var(--accent)';
+    return;
+  }
+  state.apples -= betVal;
+  save();
+  updateUI();
+
+  ag.bet = betVal;
+  ag.running = true;
+  ag.appleCount = 0;
+  ag.multiplier = 1;
+
+  // Setup grid: 16 cells, place hooks randomly
+  ag.cells = Array(16).fill('empty');
+  const hookPositions = [];
+  while (hookPositions.length < ag.hooks) {
+    const pos = Math.floor(Math.random() * 16);
+    if (!hookPositions.includes(pos)) hookPositions.push(pos);
+  }
+  hookPositions.forEach(p => ag.cells[p] = 'hook');
+  // Place apples in remaining cells
+  ag.cells = ag.cells.map(c => c === 'hook' ? 'hook' : 'apple');
+
+  document.getElementById('ag-start-btn').disabled = true;
+  document.getElementById('ag-status').textContent = 'Выбирай клетки!';
+  document.getElementById('ag-status').style.color = 'var(--gold)';
+  document.getElementById('ag-mult').textContent = '';
+  document.getElementById('ag-cashout-wrap').style.display = 'none';
+
+  renderGrid();
+}
+
+function renderGrid() {
+  const grid = document.getElementById('ag-grid');
+  grid.innerHTML = '';
+  ag.cells.forEach((type, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'ag-cell';
+    cell.dataset.index = i;
+    cell.textContent = '?';
+    cell.onclick = () => revealCell(i, cell);
+    grid.appendChild(cell);
+  });
+}
+
+function revealCell(i, cell) {
+  if (!ag.running || cell.classList.contains('revealed')) return;
+  cell.classList.add('revealed');
+  const type = ag.cells[i];
+
+  if (type === 'hook') {
+    cell.textContent = '🪝';
+    cell.classList.add('hook');
+    ag.running = false;
+    // Reveal all
+    document.querySelectorAll('.ag-cell:not(.revealed)').forEach(c => {
+      c.classList.add('revealed', 'empty');
+      c.textContent = ag.cells[c.dataset.index] === 'hook' ? '🪝' : '🍎';
+    });
+    document.getElementById('ag-status').textContent = '💀 Крючок! Ставка потеряна!';
+    document.getElementById('ag-status').style.color = 'var(--accent)';
+    document.getElementById('ag-mult').textContent = '';
+    document.getElementById('ag-cashout-wrap').style.display = 'none';
+    document.getElementById('ag-start-btn').disabled = false;
+    updateUI();
+  } else {
+    cell.textContent = '🍎';
+    cell.classList.add('apple');
+    ag.appleCount++;
+    ag.multiplier = +(1 + ag.appleCount * 0.3 * HOOK_MULTS[ag.hooks]).toFixed(2);
+    const potential = Math.floor(ag.bet * ag.multiplier);
+    document.getElementById('ag-mult').textContent = `× ${ag.multiplier} | Потенциал: 🍎 ${potential}`;
+    document.getElementById('ag-cashout-val').textContent = potential;
+    document.getElementById('ag-cashout-wrap').style.display = 'block';
+    document.getElementById('ag-status').textContent = `Яблок найдено: ${ag.appleCount}`;
+    document.getElementById('ag-status').style.color = 'var(--green)';
+  }
+}
+
+function cashOut() {
+  if (!ag.running) return;
+  ag.running = false;
+  const win = Math.floor(ag.bet * ag.multiplier);
+  state.apples += win;
+  save();
+  updateUI();
+  document.getElementById('ag-status').textContent = `🎉 Выиграл 🍎 ${win}!`;
+  document.getElementById('ag-status').style.color = '#4caf50';
+  document.getElementById('ag-cashout-wrap').style.display = 'none';
+  document.getElementById('ag-start-btn').disabled = false;
+  document.getElementById('ag-mult').textContent = '';
+}
+
+// Init empty grid
+(function initGrid() {
+  const grid = document.getElementById('ag-grid');
+  for (let i = 0; i < 16; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'ag-cell';
+    cell.textContent = '?';
+    cell.style.cursor = 'default';
+    grid.appendChild(cell);
+  }
+})();
+
+// ══════════════════════════════════
+// REACTION GAME
+// ══════════════════════════════════
+let rg = {
+  running: false,
+  timer: 55,
+  score: 0,
+  interval: null,
+  spawnInterval: null,
+  frozen: false,
+  freezeTimeout: null,
+};
+
+function canPlayReaction() {
+  if (!state.lastReaction) return true;
+  const last = new Date(state.lastReaction);
+  const now = new Date();
+  return now - last > 24 * 60 * 60 * 1000;
+}
+
+function checkReactionCooldown() {
+  if (!canPlayReaction()) {
+    const last = new Date(state.lastReaction);
+    const next = new Date(last.getTime() + 24 * 60 * 60 * 1000);
+    const diff = Math.ceil((next - new Date()) / 60000);
+    document.getElementById('rg-cooldown-msg').style.display = 'block';
+    document.getElementById('rg-cooldown-msg').textContent = `⏳ Доступно через ${diff} мин`;
+    document.getElementById('rg-inactive').style.display = 'none';
+  }
+}
+checkReactionCooldown();
+
+function startReaction() {
+  if (!canPlayReaction()) return;
+  state.lastReaction = new Date().toISOString();
+  save();
+  rg.running = true;
+  rg.timer = 55;
+  rg.score = 0;
+  rg.frozen = false;
+
+  document.getElementById('rg-inactive').style.display = 'none';
+  document.getElementById('rg-active').style.display = 'block';
+  document.getElementById('rg-timer').textContent = 55;
+  document.getElementById('rg-score').textContent = 0;
+  document.getElementById('rg-field').innerHTML = '';
+
+  rg.interval = setInterval(() => {
+    if (rg.frozen) return;
+    rg.timer--;
+    document.getElementById('rg-timer').textContent = rg.timer;
+    if (rg.timer <= 0) endReaction();
+  }, 1000);
+
+  rg.spawnInterval = setInterval(() => {
+    if (rg.running) spawnApple();
+  }, 800);
+}
+
+function spawnApple() {
+  const field = document.getElementById('rg-field');
+  const roll = Math.random();
+  let type, emoji;
+  if (roll < 0.15) { type = 'rotten'; emoji = '🤢'; }
+  else if (roll < 0.25) { type = 'frozen'; emoji = '❄️'; }
+  else { type = 'good'; emoji = '🍎'; }
+
+  const apple = document.createElement('div');
+  apple.className = 'falling-apple' + (type === 'frozen' ? ' frozen' : '');
+  apple.textContent = emoji;
+  apple.style.left = (Math.random() * 85) + '%';
+  const duration = 1.5 + Math.random() * 1.5;
+  apple.style.animation = `fallDown ${duration}s linear forwards`;
+
+  apple.onclick = (e) => {
+    e.stopPropagation();
+    if (!rg.running) return;
+    apple.remove();
+    if (type === 'good') {
+      rg.score += 500;
+      state.apples += 500;
+    } else if (type === 'rotten') {
+      rg.timer = Math.max(0, rg.timer - 10);
+      document.getElementById('rg-timer').textContent = rg.timer;
+      document.getElementById('rg-timer').style.color = 'var(--accent)';
+      setTimeout(() => document.getElementById('rg-timer').style.color = '', 400);
+      if (rg.timer <= 0) endReaction();
+    } else if (type === 'frozen') {
+      rg.score += 500;
+      state.apples += 500;
+      rg.frozen = true;
+      document.getElementById('freezeOverlay').style.display = 'block';
+      clearTimeout(rg.freezeTimeout);
+      rg.freezeTimeout = setTimeout(() => {
+        rg.frozen = false;
+        document.getElementById('freezeOverlay').style.display = 'none';
+      }, 5000);
+    }
+    document.getElementById('rg-score').textContent = rg.score.toLocaleString();
+    save();
+    updateUI();
+  };
+
+  field.appendChild(apple);
+  setTimeout(() => { if (apple.parentElement) apple.remove(); }, duration * 1000);
+}
+
+function endReaction() {
+  rg.running = false;
+  clearInterval(rg.interval);
+  clearInterval(rg.spawnInterval);
+  document.getElementById('rg-active').style.display = 'none';
+  document.getElementById('rg-cooldown-msg').style.display = 'block';
+  document.getElementById('rg-cooldown-msg').textContent = `✅ Игра окончена! Заработано: 🍎 ${rg.score.toLocaleString()} | Следующая через 24ч`;
+  document.getElementById('freezeOverlay').style.display = 'none';
+}
+
+// ══════════════════════════════════
+// LEADERBOARD
+// ══════════════════════════════════
+const MOCK_FRIENDS = [
+  { name: 'Алекс 🦊', apples: 15420, evo: 'Алмазная', emoji: '💎', invited: true },
+  { name: 'Катя 🌸', apples: 8750, evo: 'Рубиновая', emoji: '❤️‍🔥', invited: true },
+  { name: 'Дима ⚡', apples: 5100, evo: 'Золотая', emoji: '🥇', invited: true },
+  { name: 'Маша 🌙', apples: 2300, evo: 'Серебряная', emoji: '🥈', invited: true },
+];
+const MOCK_GLOBAL = [
+  { name: 'WormKing 👑', apples: 98400, evo: 'Бриллиантовая', emoji: '✨' },
+  { name: 'CryptoWorm 🚀', apples: 54200, evo: 'Бриллиантовая', emoji: '✨' },
+  { name: 'Алекс 🦊', apples: 15420, evo: 'Алмазная', emoji: '💎' },
+  { name: 'Катя 🌸', apples: 8750, evo: 'Рубиновая', emoji: '❤️‍🔥' },
+  { name: 'Дима ⚡', apples: 5100, evo: 'Золотая', emoji: '🥇' },
+  { name: 'Маша 🌙', apples: 2300, evo: 'Серебряная', emoji: '🥈' },
+  { name: 'Игрок 🪱', apples: state.apples, evo: EVOLUTIONS[getCurrentEvo()].name, emoji: EVOLUTIONS[getCurrentEvo()].emoji, isMe: true },
+];
+
+function renderLeaderboard(tab) {
+  const list = document.getElementById('lb-list');
+  list.innerHTML = '';
+  const data = tab === 'friends' ? MOCK_FRIENDS : MOCK_GLOBAL.sort((a,b) => b.apples - a.apples);
+  data.forEach((p, i) => {
+    const rankColors = ['gold', 'silver', 'bronze'];
+    const rankClass = rankColors[i] || '';
+    const row = document.createElement('div');
+    row.className = 'lb-row';
+    if (p.isMe) row.style.border = '1px solid var(--accent)';
+    row.innerHTML = `
+      <div class="lb-rank ${rankClass}">${i + 1}</div>
+      <div class="lb-avatar">${p.emoji}</div>
+      <div class="lb-info">
+        <div class="lb-name">${p.name}${p.isMe ? ' (Вы)' : ''}</div>
+        <div class="lb-evo">${p.evo}</div>
+      </div>
+      <div class="lb-val">
+        <div class="amount">${p.apples.toLocaleString()}</div>
+        <div class="unit">🍎 яблок</div>
+      </div>`;
+    list.appendChild(row);
+  });
+}
+
+function switchLbTab(tab, btn) {
+  document.querySelectorAll('.lb-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderLeaderboard(tab);
+}
+
+// ══════════════════════════════════
+// INIT
+// ══════════════════════════════════
+updateUI();
+</script>
+</body>
+</html>
